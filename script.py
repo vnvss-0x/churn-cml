@@ -1,9 +1,9 @@
+
 # script.py — Entraînement churn + métriques + matrices de confusion
 
 import os
 
 import matplotlib
-
 matplotlib.use("Agg")  # Pas d'écran sur le runner CI
 
 import matplotlib.pyplot as plt
@@ -21,6 +21,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+
 SEED = 45
 DATA_PATH = "dataset.csv"
 
@@ -36,7 +37,12 @@ X = df.drop(columns=["Exited"])
 y = df["Exited"]
 
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, shuffle=True, random_state=SEED, stratify=y
+    X,
+    y,
+    test_size=0.2,
+    shuffle=True,
+    random_state=SEED,
+    stratify=y
 )
 
 
@@ -45,31 +51,37 @@ X_train, X_test, y_train, y_test = train_test_split(
 num_cols = ["Age", "CreditScore", "Balance", "EstimatedSalary"]
 categ_cols = ["Gender", "Geography"]
 
-ready_cols = [c for c in X.columns if c not in num_cols + categ_cols]
+ready_cols = [
+    c for c in X.columns
+    if c not in num_cols + categ_cols
+]
 
 preprocess = ColumnTransformer(
     transformers=[
         (
             "num",
-            Pipeline(
-                [
-                    ("imputer", SimpleImputer(strategy="median")),
-                    ("scaler", StandardScaler()),
-                ]
-            ),
-            num_cols,
+            Pipeline([
+                ("imputer", SimpleImputer(strategy="median")),
+                ("scaler", StandardScaler())
+            ]),
+            num_cols
         ),
         (
             "cat",
-            Pipeline(
-                [
-                    ("imputer", SimpleImputer(strategy="most_frequent")),
-                    ("ohe", OneHotEncoder(drop="first", sparse_output=False)),
-                ]
-            ),
-            categ_cols,
+            Pipeline([
+                ("imputer", SimpleImputer(strategy="most_frequent")),
+                ("ohe", OneHotEncoder(
+                    drop="first",
+                    sparse_output=False
+                ))
+            ]),
+            categ_cols
         ),
-        ("ready", SimpleImputer(strategy="most_frequent"), ready_cols),
+        (
+            "ready",
+            SimpleImputer(strategy="most_frequent"),
+            ready_cols
+        ),
     ]
 )
 
@@ -83,11 +95,20 @@ freq = np.bincount(y_train) / len(y_train)  # Environ 80 % / 20 %
 
 weights = (1 - freq) / np.sum(1 - freq)
 
-dict_weights = {0: weights[0], 1: weights[1]}  # Classe rare = poids fort
+dict_weights = {
+    0: weights[0],
+    1: weights[1]
+}  # Classe rare = poids fort
 
-smote = SMOTE(sampling_strategy=0.7, random_state=SEED)
+smote = SMOTE(
+    sampling_strategy=0.7,
+    random_state=SEED
+)
 
-X_train_resampled, y_train_resampled = smote.fit_resample(X_train_final, y_train)
+X_train_resampled, y_train_resampled = smote.fit_resample(
+    X_train_final,
+    y_train
+)
 
 
 # --------------------- 4. Entraînement + métriques --------------------- #
@@ -98,7 +119,10 @@ open("metrics.txt", "w").close()  # Repart d'un fichier vide
 def train_model(X_tr, y_tr, plot_name, class_weight=None):
 
     clf = RandomForestClassifier(
-        n_estimators=300, max_depth=10, random_state=SEED, class_weight=class_weight
+        n_estimators=300,
+        max_depth=6,
+        random_state=SEED,
+        class_weight=class_weight
     )
 
     clf.fit(X_tr, y_tr)
@@ -116,14 +140,18 @@ def train_model(X_tr, y_tr, plot_name, class_weight=None):
         annot=True,
         fmt="d",
         cbar=False,
-        cmap="Blues",
+        cmap="Blues"
     )
 
     plt.title(plot_name)
     plt.xlabel("Prédit")
     plt.ylabel("Réel")
 
-    plt.savefig(f"{plot_name}.png", bbox_inches="tight", dpi=150)
+    plt.savefig(
+        f"{plot_name}.png",
+        bbox_inches="tight",
+        dpi=150
+    )
 
     plt.close()
 
@@ -131,8 +159,12 @@ def train_model(X_tr, y_tr, plot_name, class_weight=None):
     with open("metrics.txt", "a", encoding="utf-8") as f:
 
         f.write(f"{clf.__class__.__name__} {plot_name}\n")
-        f.write(f"F1-score of Training is: {score_train * 100:.2f} %\n")
-        f.write(f"F1-Score of Validation is: {score_test * 100:.2f} %\n")
+        f.write(
+            f"F1-score of Training is: {score_train * 100:.2f} %\n"
+        )
+        f.write(
+            f"F1-Score of Validation is: {score_test * 100:.2f} %\n"
+        )
         f.write("-" * 40 + "\n")
 
     return clf
@@ -140,16 +172,33 @@ def train_model(X_tr, y_tr, plot_name, class_weight=None):
 
 # Entraînement des trois modèles
 
-train_model(X_train_final, y_train, "without-imbalance")
+train_model(
+    X_train_final,
+    y_train,
+    "without-imbalance"
+)
 
-train_model(X_train_final, y_train, "with-class-weights", class_weight=dict_weights)
+train_model(
+    X_train_final,
+    y_train,
+    "with-class-weights",
+    class_weight=dict_weights
+)
 
-train_model(X_train_resampled, y_train_resampled, "with-SMOTE")
+train_model(
+    X_train_resampled,
+    y_train_resampled,
+    "with-SMOTE"
+)
 
 
 # ------------------ 5. Figure combinée conf_matrix.png ------------------ #
 
-names = ["without-imbalance", "with-class-weights", "with-SMOTE"]
+names = [
+    "without-imbalance",
+    "with-class-weights",
+    "with-SMOTE"
+]
 
 plt.figure(figsize=(15, 5))
 
@@ -163,7 +212,11 @@ plt.suptitle("RandomForestClassifier", fontsize=16)
 
 plt.tight_layout(rect=[0, 0.03, 1, 0.95])
 
-plt.savefig("conf_matrix.png", bbox_inches="tight", dpi=150)
+plt.savefig(
+    "conf_matrix.png",
+    bbox_inches="tight",
+    dpi=150
+)
 
 # Suppression des matrices individuelles
 for name in names:
